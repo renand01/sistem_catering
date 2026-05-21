@@ -1,0 +1,115 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// Model Admin - untuk login & user management
+model Admin {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  password  String   // Dalam production, HARUS di-hash dengan bcrypt
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("admins")
+}
+
+// Model Package - untuk paket catering
+model Package {
+  id          String   @id @default(cuid())
+  title       String   // "Paket Premium", "Paket Reguler", etc
+  description String   // Deskripsi paket
+  price       Int      // Harga dalam Rupiah (jangan string), contoh: 250000 untuk Rp 250.000
+  perPerson   String   @default("per orang") // "per orang", "per porsi", dll
+  stock       Int      // Jumlah stock tersedia
+  image       String   // URL gambar paket
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  // Relasi dengan Order
+  orders      Order[]
+
+  @@map("packages")
+}
+
+// Model Customer - untuk data pelanggan
+model Customer {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String
+  phone     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relasi dengan Order dan Chat
+  orders    Order[]
+  chats     ChatMessage[]
+
+  @@map("customers")
+}
+
+// Model Order - untuk pesanan catering
+model Order {
+  id               String   @id @default(cuid())
+  orderId          String   @unique // "ORD-001", "ORD-002", dll (untuk tampilan user)
+  customerId       String
+  customer         Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  packageId        String
+  package          Package  @relation(fields: [packageId], references: [id])
+  eventDate        DateTime // Tanggal acara/pengiriman
+  portions         Int      // Jumlah porsi yang dipesan
+  address          String   // Alamat pengiriman
+  paymentMethod    String   // "Transfer Bank", "COD"
+  totalAmount      Int      // Total harga dalam Rupiah
+  dpAmount         Int?     // DP Amount dalam Rupiah (untuk COD)
+  status           String   @default("Menunggu Konfirmasi") // "Menunggu Konfirmasi", "Dikonfirmasi", "Menunggu DP", "DP Terbayar", "Selesai", dll
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  // Relasi dengan Payment
+  payments         Payment[]
+
+  @@map("orders")
+}
+
+// Model Payment - untuk pembayaran & bukti transfer
+model Payment {
+  id              String   @id @default(cuid())
+  paymentId       String   @unique // "PAY-001", "PAY-002", dll (untuk tampilan user)
+  orderId         String
+  order           Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  amount          Int      // Jumlah pembayaran dalam Rupiah
+  dpAmount        Int?     // DP yang dibayar (kalau ada)
+  paymentMethod   String   // "Transfer Bank", "COD"
+  status          String   @default("Menunggu Verifikasi") // "Menunggu Upload", "Menunggu Verifikasi", "Diverifikasi", "Ditolak"
+  imageUrl        String?  // URL bukti transfer
+  dpImageUrl      String?  // URL bukti DP
+  receiptImageUrl String?  // URL nota/invoice
+  uploadDate      DateTime @default(now())
+  verifiedAt      DateTime?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@map("payments")
+}
+
+// Model ChatMessage - untuk chat pelanggan
+model ChatMessage {
+  id        String   @id @default(cuid())
+  customerId String
+  customer  Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  sender    String   // "customer" atau "admin"
+  message   String   // Isi pesan
+  createdAt DateTime @default(now())
+
+  @@map("chat_messages")
+  @@index([customerId])
+}
